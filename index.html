@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MPMB113 carry marks</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f1;color:#17302d;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:460px;margin:0 auto;padding:40px 20px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px}
+p{margin:0}
+.sub{color:#4b625f;margin-bottom:24px}
+label{display:block;font-weight:600;margin:0 0 6px}
+input{width:100%;font:inherit;font-size:18px;padding:12px 14px;margin-bottom:16px;border:1px solid #7f9794;border-radius:8px;background:#fff;color:inherit}
+#matric{text-transform:uppercase}
+button{width:100%;font:inherit;font-weight:600;padding:13px;border:0;border-radius:8px;background:#0b5d54;color:#fff;cursor:pointer}
+button:hover{background:#084840}
+button:disabled{opacity:.65;cursor:default}
+input:focus-visible,button:focus-visible{outline:3px solid #e0a526;outline-offset:2px}
+#msg{margin-top:16px;color:#9b2419;font-weight:500}
+#result{margin-top:28px;background:#fff;border-radius:12px;padding:22px 22px 8px}
+.who{font-weight:600}
+.id{color:#4b625f;font-size:14px}
+.total{font-size:46px;font-weight:700;line-height:1.1;margin:14px 0 2px;font-variant-numeric:tabular-nums}
+.max{font-size:.55em;font-weight:500;color:#4b625f}
+td .max{font-size:.9em;font-weight:400}
+table{width:100%;border-collapse:collapse;margin-top:14px}
+th,td{padding:12px 0;border-top:1px solid #dbe4e2;text-align:left;font-weight:400}
+td{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.none{font-weight:400;color:#4b625f}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>MPMB113 carry marks</h1>
+<p class="sub">Enter your matric number to see your marks for each assessment.</p>
+<form id="f">
+<label for="matric">Matric number</label>
+<input id="matric" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" required>
+<div id="pinbox" hidden><label for="pin">PIN</label>
+<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="20"></div>
+<button id="go">Check my marks</button>
+</form>
+<p id="msg" role="alert"></p>
+<section id="result" aria-live="polite" hidden>
+<p class="who" id="who"></p><p class="id" id="mid"></p>
+<p class="total" id="total"></p><p class="id">Total carry marks</p>
+<table><tbody id="rows"></tbody></table>
+</section>
+</main><script>
+// This page holds no marks. It asks your Google Apps Script for one student at a time.
+var API = 'https://script.google.com/macros/s/AKfycbwO0GBDNniJqpDpqVai4isOhWpylhNn46vrbxbiNweNSGwSth7M5h2MYsgYByM0tno8Vw/exec';
+function el(id){ return document.getElementById(id); }
+function put(node, it){
+  node.textContent = it.mark === null ? 'Not recorded' : it.mark;
+  if (it.mark === null) node.classList.add('none');
+  else if (it.max !== null) {
+    var s = document.createElement('span'); s.className = 'max'; s.textContent = ' / ' + it.max;
+    node.appendChild(s);
+  }
+}
+function done(){ el('go').disabled = false; el('go').textContent = 'Check my marks'; }
+el('f').addEventListener('submit', function(e){
+  e.preventDefault();
+  el('msg').textContent = ''; el('result').hidden = true;
+  el('go').disabled = true; el('go').textContent = 'Checking...';
+  fetch(API, {
+    method: 'POST', credentials: 'omit',
+    body: new URLSearchParams({ matric: el('matric').value, pin: el('pin').value })
+  }).then(function(res){ return res.json(); }).then(function(r){
+    done();
+    if (r.needPin) { el('pinbox').hidden = false; el('pin').required = true; el('pin').focus(); }
+    if (!r.ok) { el('msg').textContent = r.message; return; }
+    el('who').textContent = r.name; el('mid').textContent = r.matric;
+    put(el('total'), r.total);
+    el('rows').textContent = '';
+    r.items.forEach(function(it){
+      var tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td');
+      th.scope = 'row'; th.textContent = it.label; put(td, it);
+      tr.appendChild(th); tr.appendChild(td); el('rows').appendChild(tr);
+    });
+    el('result').hidden = false;
+  }).catch(function(){
+    done(); el('msg').textContent = 'Could not load your marks. Check your connection and try again.';
+  });
+});
+</script></body></html>
